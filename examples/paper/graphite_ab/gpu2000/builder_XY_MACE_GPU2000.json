@@ -1,0 +1,38 @@
+{
+  "name": "AB_GPU_XY2000",
+  "structure": "AB_C256_XY.cif",
+  "dimension": "layered_bulk",
+  "growth_axis": "XY",
+  "backend": "mace",
+  "backend_device": "cuda",
+  "pbs_gpus": 1,
+  "pbs_walltime": "168:00:00",
+  "pbs_queue": null,
+  "site_mode": "template",
+  "deposition_species": [
+    "C"
+  ],
+  "temperature_K": 500,
+  "flux_ML_s": 0.00111742387752317,
+  "events": 2000,
+  "seed": 490596,
+  "relax_steps": 12,
+  "fmax_eV_A": 0.05,
+  "mobile_radius_A": 3.0,
+  "template_build_mode": "extend-columns",
+  "template_extend_ncols": 48,
+  "template_column_period": 2,
+  "template_column_tol_A": 0.2,
+  "template_front_max_A": 3.5,
+  "template_connect_cutoff_A": 1.8,
+  "min_dist_A": 1.08,
+  "template_occupancy_tol_A": 0.65,
+  "template_min_neighbors": 1,
+  "template_front_mode": "shell",
+  "template_species_mode": "command",
+  "growth_origin_species": [
+    "C"
+  ],
+  "run_directory": "output_AB_GPU_XY_example",
+  "mace_model": "small"
+}

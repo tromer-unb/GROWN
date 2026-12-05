@@ -82,3 +82,10 @@ scientific archive also contains the original logs, trajectories,
 energy tables, potential records, failures and partially saved runs,
 and remains separate from GitHub until an approved DOI-backed data
 release exists. See [Reproducibility](REPRODUCIBILITY.md).
+
+## GPU2000 experiments: December 2026
+Authentic graphite Bernal initial geometries, original MACE CUDA
+commands and model-dependent direction counts are available in
+[GPU2000 examples](../examples/paper/graphite_ab/gpu2000/).
+The separate B-only preoptimization failed before carbon growth.
+Full heavy trajectories remain in external scientific archives.

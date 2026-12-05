@@ -11,7 +11,7 @@ Generates only job.pbs/run.sh/inputs; NEVER runs ML/DFT or submits jobs.
 Interface designed for scientists unfamiliar with the 110 flags of engine v4.
 """
 from __future__ import annotations
-import argparse,csv,hashlib,json,os,shlex,shutil,subprocess,sys,tempfile
+import argparse,csv,hashlib,json,os,re,shlex,shutil,subprocess,sys,tempfile
 from pathlib import Path
 from collections import Counter
 from dataclasses import dataclass
@@ -35,22 +35,31 @@ SUPPORTED_KEYS={
  "template_front_max_A","template_connect_cutoff_A","min_dist_A","template_occupancy_tol_A",
  "template_min_neighbors","template_front_mode","growth_direction","template_species_mode",
  "growth_origin_species","restrict_Z_fraction","impurities","pbc_override","run_directory",
- "pbs_queue","pbs_memory","pbs_cores","env_activation","mace_model","gpaw_mode","gpaw_basis",
+ "pbs_queue","pbs_memory","pbs_cores","pbs_gpus","pbs_walltime","env_activation",
+ "backend_device","site_mode","surface_grid","deposition_candidates",
+ "height_min_A","height_max_A","local_top_radius_A","surface_window_A",
+ "template_extend_ncols_by_axis",
+ "mace_model","gpaw_mode","gpaw_basis",
  "gpaw_kpts","gpaw_xc","advanced_args","enable_advisor_report"
 }
 DEFAULT={
  "name":"example","structure":"SEED.cif","template":None,
- "dimension":"2d","growth_axis":"x","backend":"chgnet","deposition_species":["C"],
+ "dimension":"2d","growth_axis":"x","backend":"chgnet","backend_device":"cpu",
+ "site_mode":"template","deposition_species":["C"],
  "temperature_K":500,"flux_ML_s":0.001,"events":20,"seed":490596,
  "relax_steps":6,"fmax_eV_A":0.05,"mobile_radius_A":4.5,
  "template_build_mode":"extend-columns","template_extend_ncols":12,
+ "template_extend_ncols_by_axis":{},
+ "surface_grid":[3,3],"deposition_candidates":1,
+ "height_min_A":1.45,"height_max_A":2.1,
+ "local_top_radius_A":3.0,"surface_window_A":3.0,
  "template_column_period":2,"template_column_tol_A":0.2,
  "template_front_max_A":3.5,"template_connect_cutoff_A":1.9,
  "min_dist_A":1.0,"template_occupancy_tol_A":0.65,
  "template_min_neighbors":1,"template_front_mode":"shell","growth_direction":"plus",
  "template_species_mode":"template","growth_origin_species":None,"restrict_Z_fraction":None,
  "impurities":{},"pbc_override":None,"run_directory":"run_example",
- "pbs_queue":None,"pbs_memory":"16gb","pbs_cores":1,"env_activation":"",
+ "pbs_queue":None,"pbs_memory":"16gb","pbs_cores":1,"pbs_gpus":0,"pbs_walltime":None,"env_activation":"",
  "mace_model":"small","gpaw_mode":"lcao","gpaw_basis":"dzp","gpaw_kpts":[1,1,1],
  "gpaw_xc":"PBE","advanced_args":[],"enable_advisor_report":True
 }
@@ -95,15 +104,42 @@ def check_config(cfg:dict, config_path:Path)->tuple[dict,list[str]]:
  for el in c["deposition_species"]:
   if el not in atomic_numbers:raise ValueError("Unknown chemical symbol: "+str(el))
  for k in ("events","seed","relax_steps","template_extend_ncols","template_column_period",
-           "template_min_neighbors","pbs_cores"):
+           "template_min_neighbors","pbs_cores","pbs_gpus","deposition_candidates"):
   if isinstance(c[k],bool) or not isinstance(c[k],int) or c[k]<0:
    raise ValueError(k+" must be non-negative integer")
- if c["events"]==0 or c["pbs_cores"]==0 or c["template_column_period"]==0:raise ValueError("events, pbs_cores and template_column_period must be positive")
+ if c["events"]==0 or c["pbs_cores"]==0 or c["template_column_period"]==0 or c["deposition_candidates"]==0:
+  raise ValueError("events, pbs_cores, deposition_candidates and template_column_period must be positive")
+ if c["backend_device"] not in ("cpu","cuda"):
+  raise ValueError("backend_device must be cpu or cuda")
+ if c["site_mode"] not in ("template","random"):
+  raise ValueError("site_mode must be template or random")
+ if c["site_mode"]=="random" and c.get("template") is not None:
+  raise ValueError("For site_mode=random, omit template (no future lattice sites are used)")
+ if not isinstance(c["surface_grid"],list) or len(c["surface_grid"])!=2 or any(type(v)!=int or v<1 for v in c["surface_grid"]):
+  raise ValueError("surface_grid must be a two-element list of positive integers")
+ if not isinstance(c["template_extend_ncols_by_axis"],dict):
+  raise ValueError("template_extend_ncols_by_axis must be e.g. {'x':64,'z':16}")
+ for ax,val in c["template_extend_ncols_by_axis"].items():
+  if ax not in "xyz" or type(val)!=int or val<0:
+   raise ValueError("template_extend_ncols_by_axis entries must map x/y/z to nonnegative integers")
+  if ax not in c["growth_axis"]:
+   raise ValueError("template_extend_ncols_by_axis cannot set an inactive axis")
+ if c["template_extend_ncols_by_axis"] and c["template_build_mode"]!="extend-columns":
+  raise ValueError("per-axis template columns require extend-columns")
+ if c["site_mode"]=="random" and c["template_extend_ncols_by_axis"]:
+  raise ValueError("per-axis template columns are not relevant without a template")
+ if c["pbs_walltime"] is not None:
+  if not isinstance(c["pbs_walltime"],str) or not re.fullmatch(r"\d{1,4}:[0-5]\d:[0-5]\d",c["pbs_walltime"]):
+   raise ValueError("pbs_walltime must be HH:MM:SS or null")
+ if c["pbs_gpus"]>0 and c["backend_device"]!="cuda":
+  raise ValueError("pbs_gpus>0 requires backend_device=cuda")
  for k in ("temperature_K","flux_ML_s","mobile_radius_A","fmax_eV_A",
            "template_column_tol_A","template_front_max_A","template_connect_cutoff_A",
-           "min_dist_A","template_occupancy_tol_A"):
+           "min_dist_A","template_occupancy_tol_A",
+           "height_min_A","height_max_A","local_top_radius_A","surface_window_A"):
   if not isinstance(c[k],(int,float)) or not isfinite(c[k]) or c[k]<=0:raise ValueError(k+" must be a finite positive number")
  if c["temperature_K"]>8000:raise ValueError("Temperature appears invalid (>8000 K).")
+ if c["height_min_A"]>c["height_max_A"]:raise ValueError("height_min_A must not exceed height_max_A")
  if c["template_build_mode"] not in ("repeat","extend-columns"):raise ValueError("template_build_mode must be repeat or extend-columns")
  if c["template_species_mode"] not in ("template","command"):raise ValueError("template_species_mode must be template or command")
  if c["template_front_mode"] not in ("shell","global","all_connected"):raise ValueError("Invalid template_front_mode")
@@ -143,8 +179,12 @@ def check_config(cfg:dict, config_path:Path)->tuple[dict,list[str]]:
   if c["gpaw_mode"] not in ("lcao","pw","fd"):raise ValueError("GPAW mode invalid")
   if not isinstance(c["gpaw_kpts"],list) or len(c["gpaw_kpts"])!=3 or any(not isinstance(x,int) or x<=0 for x in c["gpaw_kpts"]):raise ValueError("gpaw_kpts must be [1,1,1] etc.")
  warnings=[]
- if c["template_build_mode"]=="extend-columns":
-  warnings.append("Column extension is heuristic; inspect the advisor report and the first proposed bonds before long runs.")
+ if c["site_mode"]=="template" and c["template_build_mode"]=="extend-columns":
+  warnings.append("Finite column extension limits growth; inspect the advisor report, boundary and first proposed bonds.")
+ if c["site_mode"]=="random":
+  warnings.append("Random-grid candidate generation has no future lattice-site prior. A valid run is not proof of crystallinity.")
+ if c["backend_device"]=="cuda" and c["pbs_gpus"]==0:
+  warnings.append("CUDA selected but PBS requests zero GPUs. For PBS set pbs_gpus>=1 (local runs may use existing GPU).")
  if c["dimension"]=="3d" and len(c["growth_axis"])>1:
   warnings.append("For bulk 3D, auto PBC keeps non-growing axes periodic (e.g. XY => 001). Historical PAPER_2 multidirectional runs may have PBC=000; use explicit pbc_override to reproduce them.")
  if c["impurities"]:
@@ -172,7 +212,7 @@ def structure_validation(c:dict)->dict:
  initial_elements=Counter(atoms.get_chemical_symbols())
  templ_elements=Counter(template.get_chemical_symbols())
  for s in c["deposition_species"]:
-  if s not in templ_elements:
+  if c["site_mode"]=="template" and s not in templ_elements:
    raise ValueError("Growing species "+s+" has NO sites in template CIF.")
  sym=atoms.get_chemical_symbols()
  # Element-dependent no-unphysical-collision gate: safely below a typical bond length.
@@ -223,7 +263,7 @@ def structure_validation(c:dict)->dict:
  if c["restrict_Z_fraction"] is not None:
   threshold=c["restrict_Z_fraction"]*atoms.cell.lengths()[2]
   growth_indices=[i for i in growth_indices if atoms.positions[i,2]>=threshold]
- if c["resolved_template"]!=c["resolved_structure"]:
+ if c["site_mode"]=="template" and c["resolved_template"]!=c["resolved_structure"]:
   if not growth_indices:raise ValueError("No growth-front atoms found in seed.")
   from scipy.spatial import cKDTree
   tpositions=np.array(template.positions)
@@ -254,6 +294,8 @@ def structure_validation(c:dict)->dict:
 
 def advisor_validate(c:dict)->tuple[list[dict],list[str]]:
  """Reject extrapolation of genuinely detached layers except explicit layered-Z nucleation."""
+ if c["site_mode"]=="random":
+  return [],["Template advisor skipped by design: random-grid mode has no prescribed future lattice sites."]
  if not ADVISOR.is_file() or not c["enable_advisor_report"]:
   return [],["Advisor not run. Future template connectivity is UNVERIFIED."]
  with tempfile.TemporaryDirectory() as tmp:
@@ -308,13 +350,16 @@ def validate_config(path:Path):
  return c,geometry,warnings
 
 def generated_command(c:dict, seed_name:str, template_name:str, engine_name:str)->list[str]:
+ """Build an inspectable command; GPU and random mode are explicitly opt-in."""
  args=["python3","-u",engine_name,
-   "--cif",seed_name,"--species",*c["deposition_species"],
-   "--backend",c["backend"],"--backend-device","cpu",
-   "--build-mode","direct","--growth-axis",c["growth_axis"],
-   "--pbc",*map(str,c["resolved_pbc"]),
-   "--replicate","1","1","1","--vacuum","0",
-   "--site-mode","template","--template-cif",template_name,
+  "--cif",seed_name,"--species",*c["deposition_species"],
+  "--backend",c["backend"],"--backend-device",c["backend_device"],
+  "--build-mode","direct","--growth-axis",c["growth_axis"],
+  "--pbc",*map(str,c["resolved_pbc"]),
+  "--replicate","1","1","1","--vacuum","0",
+  "--site-mode",c["site_mode"]]
+ if c["site_mode"]=="template":
+  args+=["--template-cif",template_name,
    "--template-species-mode",c["template_species_mode"],
    "--template-site-species",*c["deposition_species"],
    "--growth-origin-species",*(c["growth_origin_species"] or c["deposition_species"]),
@@ -323,44 +368,54 @@ def generated_command(c:dict, seed_name:str, template_name:str, engine_name:str)
    "--template-extend-ncols",str(c["template_extend_ncols"]),
    "--template-column-period",str(c["template_column_period"]),
    "--template-column-tol",str(c["template_column_tol_A"]),
-   "--template-debug",
-   "--template-growth-direction",c["growth_direction"],
+   "--template-debug","--template-growth-direction",c["growth_direction"],
    "--template-front-mode",c["template_front_mode"],
-   "--template-layer-tol","0.35",
-   "--template-front-min","0.05",
+   "--template-layer-tol","0.35","--template-front-min","0.05",
    "--template-front-max",str(c["template_front_max_A"]),
    "--template-occupancy-tol",str(c["template_occupancy_tol_A"]),
    "--template-connect-cutoff",str(c["template_connect_cutoff_A"]),
    "--template-min-neighbors",str(c["template_min_neighbors"]),
-   "--min-dist",str(c["min_dist_A"]),
-   "--cn-cutoff",str(c["template_connect_cutoff_A"]),
-   "--match-cell-to-template","--cell-growth-margin","6",
-   "--skip-bulk-reference",
-   "--relax-steps",str(c["relax_steps"]),
-   "--fmax",str(c["fmax_eV_A"]),
-   "--mobile-radius",str(c["mobile_radius_A"]),
-   "--steps",str(c["events"]),
-   "--temperature",str(c["temperature_K"]),
-   "--flux-ML-s",str(c["flux_ML_s"]),
-   "--seed",str(c["seed"]),
-   "--out","growth.traj","--log","growth_log.csv"]
- if c["restrict_Z_fraction"] is not None:args+=["--restrict-Z",str(c["restrict_Z_fraction"])]
+   "--match-cell-to-template","--cell-growth-margin","6"]
+  for ax,n in sorted(c["template_extend_ncols_by_axis"].items()):
+   args += ["--template-extend-ncols-"+ax,str(n)]
+ else:
+  args+=["--surface-grid",*map(str,c["surface_grid"]),
+   "--deposition-candidates",str(c["deposition_candidates"]),
+   "--height-min",str(c["height_min_A"]),
+   "--height-max",str(c["height_max_A"]),
+   "--local-top-radius",str(c["local_top_radius_A"]),
+   "--surface-window",str(c["surface_window_A"])]
+ args+=["--min-dist",str(c["min_dist_A"]),
+  "--cn-cutoff",str(c["template_connect_cutoff_A"]),
+  "--skip-bulk-reference",
+  "--relax-steps",str(c["relax_steps"]),
+  "--fmax",str(c["fmax_eV_A"]),
+  "--mobile-radius",str(c["mobile_radius_A"]),
+  "--steps",str(c["events"]),
+  "--temperature",str(c["temperature_K"]),
+  "--flux-ML-s",str(c["flux_ML_s"]),
+  "--seed",str(c["seed"]),
+  "--out","growth.traj","--log","growth_log.csv",
+  "--cif-wrap-mode","pbc"]
+ if c["restrict_Z_fraction"] is not None:
+  args+=["--restrict-Z",str(c["restrict_Z_fraction"])]
  if c["backend"]=="mace":args+=["--mace-model",c["mace_model"]]
  if c["backend"]=="gpaw":
   args+=["--gpaw-mode",c["gpaw_mode"],"--gpaw-xc",c["gpaw_xc"],
-    "--gpaw-kpts",*map(str,c["gpaw_kpts"])]
+   "--gpaw-kpts",*map(str,c["gpaw_kpts"])]
   if c["gpaw_mode"]=="lcao":args+=["--gpaw-basis",c["gpaw_basis"]]
- # Per-axis front cutoffs and neighbor constraints derived from the geometry advisor.
- # This is essential for graphite XZ, whose next Z layer is detached from the seed.
- for entry in c.get("advisor_axes",[]):
-  axis=entry["axis"]
-  if axis not in c["growth_axis"]:continue
-  front=entry.get("recommended_front_max_A")
-  if isinstance(front,(float,int)) and front>0:
-   args+=["--template-front-max-"+axis,str(front)]
-  mode=entry.get("interface_mode","")
-  neighbors=(0 if mode=="detached-layer-nucleation" and c["dimension"] in ("layered","layered_bulk") and axis=="z" else entry.get("recommended_min_neighbors",c["template_min_neighbors"]))
-  args+=["--template-min-neighbors-"+axis,str(int(neighbors))]
+ if c["site_mode"]=="template":
+  for entry in c.get("advisor_axes",[]):
+   ax=entry["axis"]
+   if ax not in c["growth_axis"]:continue
+   front=entry.get("recommended_front_max_A")
+   if isinstance(front,(float,int)) and front>0:
+    args+=["--template-front-max-"+ax,str(front)]
+   mode=entry.get("interface_mode","")
+   neighbors=(0 if mode=="detached-layer-nucleation"
+    and c["dimension"] in ("layered","layered_bulk") and ax=="z"
+    else entry.get("recommended_min_neighbors",c["template_min_neighbors"]))
+   args+=["--template-min-neighbors-"+ax,str(int(neighbors))]
  if c["impurities"]:
   args+=["--impurity"]
   for el,v in c["impurities"].items():args+=[str(el),str(v)]
@@ -397,8 +452,10 @@ def generate(path:Path)->None:
  pbs.write_text("#!/usr/bin/env bash\n"
   f"#PBS -N Grown_{c['name'][:8]}\n"
   +queue_line+
-  f"#PBS -l nodes=1:ppn={c['pbs_cores']}\n"
-  f"#PBS -l mem={c['pbs_memory']}\n"
+  (f"#PBS -l select=1:ncpus={c['pbs_cores']}:ngpus={c['pbs_gpus']}:mem={c['pbs_memory']}\n"
+   if c["pbs_gpus"] else
+   f"#PBS -l nodes=1:ppn={c['pbs_cores']}\n#PBS -l mem={c['pbs_memory']}\n")+
+  (f"#PBS -l walltime={c['pbs_walltime']}\n" if c["pbs_walltime"] else "")+
   "#PBS -o job.o\n#PBS -e job.err\n"
   "set -euo pipefail\n"
   "cd \"$PBS_O_WORKDIR\"\n"
@@ -417,7 +474,7 @@ def generate(path:Path)->None:
  },indent=2,ensure_ascii=False))
  if c.get("advisor_axes"):
   (target/"advisor_checked_axes.json").write_text(json.dumps(c["advisor_axes"],indent=2,ensure_ascii=False))
- if ADVISOR.exists() and c["enable_advisor_report"]:
+ if c["site_mode"]=="template" and ADVISOR.exists() and c["enable_advisor_report"]:
   adv_structure=templ if c["resolved_template"]!=c["resolved_structure"] else seed
   advisor=subprocess.run([sys.executable,str(ADVISOR),
    "--structure",str(adv_structure),"--template",str(templ),
@@ -453,13 +510,27 @@ def init(path:Path):
  c["dimension"]=ask("Kind: 2d, 3d, layered, layered_bulk","2d")
  c["growth_axis"]=ask("Growth axis x/y/z/xy/xz/yz","x")
  c["backend"]=ask("Energy calculator chgnet/mace/gpaw/emt","chgnet")
+ c["site_mode"]=ask("Candidate sites: template (crystal lattice) / random (grid proposals)","template")
+ c["backend_device"]=ask("Calculator device: cpu or cuda","cpu")
+ if c["backend_device"]=="cuda":
+  c["pbs_gpus"]=int(ask("GPUs to request in PBS (0 for local only)","1"))
+  c["pbs_walltime"]=ask("Optional PBS walltime HH:MM:SS","24:00:00")
  sp=ask("Deposited chemical elements, space-delimited","C")
  c["deposition_species"]=sp.split()
  c["events"]=int(ask("Maximum deposition events","50"))
  c["temperature_K"]=float(ask("Temperature [K]","500"))
  c["template_connect_cutoff_A"]=float(ask("Bond connectivity cutoff [A]","1.90"))
- c["template_column_period"]=int(ask("Template column periodicity (must be checked using advisor)","2"))
- c["template_extend_ncols"]=int(ask("Extra template columns","30"))
+ if c["site_mode"]=="template":
+  c["template_column_period"]=int(ask("Template column periodicity (check geometry adviser)","2"))
+  c["template_extend_ncols"]=int(ask("Extra template columns (same budget per active axis)","30"))
+  if len(c["growth_axis"])>1:
+   raw=ask("Optional independent axis budgets, e.g. x=64,z=16 (blank = same)","")
+   if raw:
+    c["template_extend_ncols_by_axis"]={a:int(n) for a,n in (p.strip().split("=") for p in raw.split(","))}
+ else:
+  c["template"]=None
+  c["surface_grid"]=[int(x) for x in ask("Random proposal mesh, two integers","3 3").split()]
+  c["deposition_candidates"]=int(ask("Trials per grid cell","1"))
  doping=ask("Impurity/vacancies e.g. 'N:0.1,B:0.09,vac:0.1' (blank = none)","")
  c["impurities"]={k:float(v) for k,v in (part.split(":") for part in doping.split(",") if part)}
  c["run_directory"]=ask("New output folder","my_first_growth")

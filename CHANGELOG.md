@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.2.0 - GPU/template-free usability (2026-12-05)
+
+- Configurable CPU/CUDA and PBS GPU requests; no automatic model or job execution.
+- Template-free random-grid proposals and independent X/Y/Z column lengths.
+- Authentic small 2000-event graphite/BFe source examples, original scripts and direction counts.
+- Analysis tool, documentation and more CPU-only regressions.
+- No heavyweight trajectories, checkpoint binaries or unpublished manuscript in GitHub.
+
+
 ## 0.1.0 — initial documented source snapshot (2026-11-20)
 
 - Input Builder, growth engine and geometry adviser preserved from

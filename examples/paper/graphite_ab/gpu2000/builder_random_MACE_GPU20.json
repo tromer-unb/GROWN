@@ -1,0 +1,35 @@
+{
+  "name": "AB_Z_no_template_20",
+  "structure": "AB_C256_Z_random.cif",
+  "dimension": "layered",
+  "growth_axis": "z",
+  "site_mode": "random",
+  "backend": "mace",
+  "backend_device": "cuda",
+  "pbs_gpus": 1,
+  "pbs_walltime": "03:00:00",
+  "pbs_queue": null,
+  "deposition_species": [
+    "C"
+  ],
+  "events": 20,
+  "seed": 490596,
+  "temperature_K": 500,
+  "flux_ML_s": 0.00111742387752317,
+  "relax_steps": 8,
+  "fmax_eV_A": 0.15,
+  "mobile_radius_A": 3.0,
+  "surface_grid": [
+    3,
+    3
+  ],
+  "deposition_candidates": 1,
+  "height_min_A": 1.45,
+  "height_max_A": 2.1,
+  "local_top_radius_A": 3.0,
+  "surface_window_A": 3.0,
+  "min_dist_A": 1.08,
+  "template_connect_cutoff_A": 1.8,
+  "run_directory": "output_AB_random_gpu20",
+  "mace_model": "small"
+}

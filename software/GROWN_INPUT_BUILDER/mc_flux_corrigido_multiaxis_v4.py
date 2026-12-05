@@ -1888,6 +1888,7 @@ def _extend_template_atoms_columns(
 def build_template_sites_multiaxis_from_cif(
     cif_path, growth_axes, pbc_override, growth_direction="plus",
     extend_ncols=30, column_tol=0.2, allowed_site_species=None, restrictions=None,
+    extend_ncols_by_axis=None,
 ):
     """Build a multi-axis template by sequential structural column extrapolation.
 
@@ -1923,11 +1924,14 @@ def build_template_sites_multiaxis_from_cif(
         # Auto-detected periods and periodic-seam detection override it when proven.
         groups_now = axis_columns(out, g, tol=column_tol)
         fallback = max(1, len(groups_now))
+        # Opt-in independent axis budgets. Legacy runs (all None) are unchanged.
+        requested = (extend_ncols_by_axis or {}).get(AXIS_NAME[g])
+        per_axis_ncols = extend_ncols if requested is None else requested
         out = _extend_template_atoms_columns(
             out,
             g=g,
             growth_direction=growth_direction,
-            ncols=extend_ncols,
+            ncols=per_axis_ncols,
             column_period_fallback=fallback,
             column_tol=column_tol,
         )
@@ -3710,6 +3714,7 @@ def run(args):
                     template_cif, growth_axes, args.pbc,
                     growth_direction=args.template_growth_direction,
                     extend_ncols=args.template_extend_ncols,
+                    extend_ncols_by_axis={ax: getattr(args, f"template_extend_ncols_{ax}") for ax in "xyz"},
                     column_tol=args.template_column_tol,
                     allowed_site_species=args.template_site_species,
                     restrictions=restrictions,
@@ -3720,7 +3725,10 @@ def run(args):
                     args.vacuum, args.pbc, args.template_center_growth,
                     args.template_growth_period, args.template_auto_period,
                     args.template_build_mode, args.template_growth_direction,
-                    args.template_extend_ncols, args.template_column_period,
+                    (getattr(args, f"template_extend_ncols_{args.growth_axis}")
+                     if getattr(args, f"template_extend_ncols_{args.growth_axis}") is not None
+                     else args.template_extend_ncols),
+                    args.template_column_period,
                     args.template_column_tol, args.template_site_species, restrictions,
                 )
             if args.match_cell_to_template:
@@ -4296,7 +4304,10 @@ def parse_args():
     p.add_argument("--template-growth-period", type=float, default=None, help="Período cartesiano em Å para repetir o template no eixo de crescimento, em vez da célula do CIF.")
     p.add_argument("--template-auto-period", action="store_true", help="Estima automaticamente o período no eixo de crescimento como largura + espaçamento mediano dos sítios.")
     p.add_argument("--template-build-mode", choices=["repeat", "extend-columns"], default="repeat", help="repeat: repete o CIF-template; extend-columns: extrapola as colunas da borda, melhor para grafeno/ribbons.")
-    p.add_argument("--template-extend-ncols", type=int, default=30, help="Número de colunas novas criadas no modo --template-build-mode extend-columns.")
+    p.add_argument("--template-extend-ncols", type=int, default=30, help="Número de colunas novas por eixo (fallback) no modo extend-columns.")
+    for _axis in "xyz":
+        p.add_argument(f"--template-extend-ncols-{_axis}", type=int, default=None,
+                       help=f"Override opt-in de colunas adicionais no eixo {_axis.upper()} (somente extend-columns; mantém o valor global nos outros eixos).")
     p.add_argument("--template-column-period", type=int, default=2, help="Período de alternância das colunas no modo extend-columns. Para grafeno retangular geralmente 2.")
     p.add_argument("--template-column-tol", type=float, default=0.2, help="Tolerância em Å para agrupar átomos em uma coluna no modo extend-columns.")
 
@@ -4430,6 +4441,14 @@ def parse_args():
 
     if args.template_extend_ncols < 0:
         raise ValueError("--template-extend-ncols precisa ser >= 0")
+    for _axis in "xyz":
+        _budget = getattr(args, f"template_extend_ncols_{_axis}")
+        if _budget is not None and _budget < 0:
+            raise ValueError(f"--template-extend-ncols-{_axis} precisa ser >= 0")
+        if _budget is not None and args.template_build_mode != "extend-columns":
+            raise ValueError(f"--template-extend-ncols-{_axis} exige --template-build-mode extend-columns")
+        if _budget is not None and _axis not in args.growth_axis:
+            raise ValueError(f"--template-extend-ncols-{_axis} so pode ser definido para eixo ativo")
 
     if args.template_column_period <= 0 or args.template_column_tol <= 0:
         raise ValueError("--template-column-period e --template-column-tol precisam ser positivos")
