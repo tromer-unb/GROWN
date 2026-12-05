@@ -483,6 +483,14 @@ def generate(path:Path)->None:
    capture_output=True,text=True)
   (target/"advisor_report.txt").write_text(advisor.stdout+"\nERR:\n"+advisor.stderr)
   if advisor.returncode:print("WARNING: advisor returned code",advisor.returncode,"; see advisor_report.txt")
+ if not (target/"advisor_report.txt").exists():
+  (target/"advisor_report.txt").write_text(
+   "GROWN Input Builder preflight: template lattice adviser not run.\n"
+   "site_mode=random proposes candidates without future crystallographic positions, "
+   "so template extrapolation is not evaluated.\n"
+   "The basic seed geometry and PBC check is still recorded in validated_input.json.\n"
+   if c["site_mode"]=="random" else
+   "No geometry adviser report was requested or available. Check validated_input.json.\n")
  for script in (run,pbs):subprocess.run(["bash","-n",str(script)],check=True)
  (target/"README.txt").write_text(
   "GROWN Input Builder v0.1\n"
