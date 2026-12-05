@@ -1,0 +1,33 @@
+{
+  "case": "C02_B6_Fe6",
+  "axis": "XZ",
+  "B_atoms": 6,
+  "Fe_atoms": 6,
+  "growth_pbc": [
+    0,
+    1,
+    0
+  ],
+  "B_cluster_xy": [
+    2.961076837261219,
+    4.7851860871500005
+  ],
+  "Fe_cluster_xy": [
+    6.264744209483226,
+    11.37711433083041
+  ],
+  "placement_seed": 2026113002,
+  "preopt_C_fixed": true,
+  "growth_template": "AB_C256_XZ.cif",
+  "carbon_growth_target": 2000,
+  "baseline_z_fraction": 0.944,
+  "initial_atom_count": 268,
+  "not_equal_to_500_case": true,
+  "seed_relaxed_for_growth": "seed_relaxed.extxyz",
+  "optimize_lateral_anchor_for_B_and_Fe": true,
+  "fmax_cluster_eV_per_A": 0.18,
+  "max_cluster_opt_steps": 320,
+  "growth_cif_wrap_mode": "pbc",
+  "repair_reason": "Avoid CIF wrapping nonperiodic cluster coordinates, pilot 62943 artificial 0.44 Angstrom C-B contact.",
+  "repair_date": "2026-11-30T11:48:52.623841-03:00"
+}

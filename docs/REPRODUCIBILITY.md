@@ -58,3 +58,12 @@ physics of new growth trajectories.
 
 **No GitHub Actions simulation or automated HPC job is configured.**
 Any local user execution of the engine is an explicit separate step.
+
+## GPU2000 source provenance
+Exact historical engine SHA256:
+55e8fa9479729b3304064c7169316f334aa367ce7ca6895cf87a5e7622b6470e
+The original engine is accessible from commit 97a9b4f0d28f7c95.
+The new v0.2 engine provides optional per-axis budgets, so it is not
+byte-for-byte the historical calculation engine. Exact original
+run commands and lightweight input structures are in
+examples/paper/graphite_ab/gpu2000/.

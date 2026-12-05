@@ -7,9 +7,9 @@
 ![Python](https://img.shields.io/badge/Python-%E2%89%A53.10-blue)
 ![License](https://img.shields.io/badge/License-MIT-green)
 ![Status](https://img.shields.io/badge/Status-research%20software-orange)
-![Workflows](https://img.shields.io/badge/GitHub%20Actions-disabled-lightgrey)
+![CPU tests](https://github.com/tromer-unb/GROWN/actions/workflows/tests.yml/badge.svg)
 
-> **Research release — Input Builder v0.1.** This source repository supports
+> **Research release — Input Builder v0.2.** This source repository supports
 > `pip` installation and a Conda environment, but the software is **not yet
 > published to PyPI or Anaconda**. This repository has no GitHub Actions jobs
 > and runs no ML/DFT simulations automatically.
@@ -39,6 +39,33 @@ Python source.
   configurations, geometrical adviser reports and PBS/local job scripts.
 - Curated **original CIFs, input configurations and archived command files**
   from the manuscript. Heavy scientific trajectories are not in GitHub.
+
+## December 2026 update: two-direction GPU and template-free mode
+
+Five real Bernal graphite MACE-small+D3 CUDA runs now reached 2,000
+accepted carbon depositions each: pristine XY/XZ/YZ, plus two mixed
+B5+Fe5/B6+Fe6 XZ systems. The source CIFs, original commands,
+preoptimized seeds and 250-event axis statistics are in
+[GPU2000 examples](examples/paper/graphite_ab/gpu2000/).
+Heavy trajectories and model weights remain outside GitHub.
+
+The friendly Input Builder now supports CUDA versus CPU explicitly,
+PBS GPU allocation and walltime, template versus random-grid site
+proposals, and independent template extension along X/Y/Z. New
+options are opt-in; the old defaults and examples remain supported.
+An independent no-template pilot completed 20/20 carbon additions.
+
+The B/Fe cases alter the algorithm's directional site-choice statistics,
+but they do not demonstrate experimental velocities or uniquely
+attribute real Z inhibition to B or Fe. The lateral template has a
+finite limit, Fe magnetic energetics remain unvalidated, and the
+B-only trial failed a geometry check before carbon deposition.
+See the [new GPU user guide](docs/GPU2000_AND_RANDOM.md).
+
+Analyze an event log without MACE:
+
+    python tools/analyze_growth.py path/to/growth_log.csv --window 250
+    python tools/analyze_growth.py path/to/growth_log.csv --traj path/to/growth.traj
 
 ## Installation
 

@@ -92,3 +92,20 @@ v0.1 source. Fields not explicitly supplied use the code defaults.
 
 For complete source defaults and validation logic, inspect
 [`grown_input.py`](../software/GROWN_INPUT_BUILDER/grown_input.py).
+
+## New optional JSON keys (v0.2)
+
+| Key | Default | Meaning |
+|---|---|---|
+| site_mode | template | template / random |
+| backend_device | cpu | cpu / cuda |
+| pbs_gpus | 0 | PBS GPU request |
+| pbs_walltime | null | HH:MM:SS |
+| surface_grid | [3,3] | Random mesh |
+| deposition_candidates | 1 | Random trials per cell |
+| height_min_A / height_max_A | 1.45 / 2.1 | Random normal offsets |
+| local_top_radius_A / surface_window_A | 3.0 / 3.0 | Local surface settings |
+| template_extend_ncols_by_axis | {} | Optional x/y/z active axis limits |
+
+CUDA requires an actual GPU plus a compatible calculator installed.
+No new option changes the finite nature of the crystal template.

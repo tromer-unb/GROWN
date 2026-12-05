@@ -1,0 +1,23 @@
+{
+  "case": "C01_B5_Fe5",
+  "axis": "XZ",
+  "B_atoms": 5,
+  "Fe_atoms": 5,
+  "initial_energy_eV": -2257.219622326783,
+  "relaxed_energy_eV": -2259.999733083534,
+  "max_cluster_force_eV_A": 0.17793284356594086,
+  "optimization_converged": true,
+  "optimization_steps": 59,
+  "max_carbon_displacement_A": 0.0,
+  "min_dopant_carbon_distance_A": 1.4744136985960337,
+  "min_dopant_dopant_distance_A": 1.5505336612994518,
+  "min_dopant_height_over_top_C_A": 1.3965142158646646,
+  "GPU": "NVIDIA GeForce RTX 3060",
+  "MACE": "small+D3/float32",
+  "coordinate_format": "extxyz_no_wrap",
+  "fixed_lateral_anchor_indices": [
+    256,
+    261
+  ],
+  "finished_at": "2026-11-30T11:49:37.593662-03:00"
+}

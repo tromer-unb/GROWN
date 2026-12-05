@@ -77,3 +77,20 @@ prediz cinética ou velocidade experimental de crescimento.
 
 Mais detalhes no [manual completo (EN)](INPUT_BUILDER.md),
 [configurações](CONFIG_REFERENCE.md) e [método](SCIENTIFIC_METHOD.md).
+
+## Novidade: GPU, XZ e modo sem template
+
+O gerador de entradas permite selecionar backend_device=cuda,
+pbs_gpus=1 e site_mode=random ou template. Exemplo do grafite AB:
+
+    grown-input validate examples/paper/graphite_ab/gpu2000/builder_XZ_MACE_GPU2000.json
+    grown-input generate examples/paper/graphite_ab/gpu2000/builder_XZ_MACE_GPU2000.json
+
+Para candidatos sem sitios cristalograficos futuros use
+builder_random_MACE_GPU20.json. O generate NAO roda as simulacoes.
+Agora e possivel extender X sem extender Z na mesma proporcao com:
+    "template_extend_ncols_by_axis": {"x": 96, "z": 16}
+
+O template ainda possui comprimento maximo. Contagens de eventos
+nao representam velocidades experimentais nem provam bloqueio de Z.
+Veja [guia GPU](GPU2000_AND_RANDOM.md).

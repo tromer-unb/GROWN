@@ -1,0 +1,3 @@
+#!/usr/bin/env bash
+set -euo pipefail
+python3 -u mc_flux_corrigido_multiaxis_v4.py --cif AB_C256_Z_no_template_seed.cif --species C --backend mace --backend-device cuda --build-mode direct --growth-axis z --pbc 1 1 0 --replicate 1 1 1 --vacuum 0 --site-mode random --surface-grid 3 3 --deposition-candidates 1 --height-min 1.45 --height-max 2.1 --min-dist 1.08 --local-top-radius 3.0 --surface-window 3.0 --skip-bulk-reference --relax-steps 8 --fmax 0.15 --mobile-radius 3.0 --steps 20 --temperature 500 --flux-ML-s 0.00111742387752317 --seed 490596 --out growth.traj --log growth_log.csv --mace-model small --site-area 8.0 --cif-wrap-mode pbc

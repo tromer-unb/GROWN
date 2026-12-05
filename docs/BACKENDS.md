@@ -60,3 +60,8 @@ convergence tests and platform-specific PAW/basis setup.
 Upstream: [MACE](https://mace-docs.readthedocs.io/en/latest/guide/installation.html),
 [ASE](https://ase.gitlab.io/ase/install.html),
 [GPAW](https://gpaw.readthedocs.io/install.html).
+
+## MACE CUDA through Input Builder v0.2
+Choose backend=mace, backend_device=cuda and pbs_gpus=1.
+The generated run.sh selects CUDA and job.pbs requests a GPU.
+This DOES NOT install MACE, NVIDIA drivers, PyTorch CUDA or weights.

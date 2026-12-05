@@ -155,3 +155,10 @@ concentration in the final full structure. The archived boron test used
 See [complete JSON reference](CONFIG_REFERENCE.md),
 [paper examples](PAPER_EXAMPLES.md) and
 [troubleshooting](TROUBLESHOOTING.md).
+
+## CUDA and no-template mode in 0.2
+
+The guided wizard now asks for CPU or CUDA, GPU PBS allocation and
+template or random-grid candidate proposals. The preparation commands
+do not install MACE or submit a job. See
+[the GPU guide](GPU2000_AND_RANDOM.md).

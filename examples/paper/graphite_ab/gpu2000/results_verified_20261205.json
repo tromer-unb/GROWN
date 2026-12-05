@@ -1,0 +1,35 @@
+{
+  "data_date": "2026-12-05",
+  "original_engine_sha256": "55e8fa9479729b3304064c7169316f334aa367ce7ca6895cf87a5e7622b6470e",
+  "completed": {
+    "AB_XY": {
+      "x": 783,
+      "y": 1217
+    },
+    "AB_XZ": {
+      "x": 112,
+      "z": 1888
+    },
+    "AB_YZ": {
+      "y": 409,
+      "z": 1591
+    },
+    "AB_B5Fe5_XZ": {
+      "x": 1084,
+      "z": 916
+    },
+    "AB_B6Fe6_XZ": {
+      "x": 1047,
+      "z": 953
+    },
+    "AB_random_Z20": {
+      "z": 20
+    }
+  },
+  "failed_B_only_preopt": {
+    "depositions": 0,
+    "min_BC_A": 1.30277355,
+    "threshold_A": 1.4
+  },
+  "limitations": "Finite lateral template; B/Fe chemistry unvalidated; site counts not physical kinetics."
+}
